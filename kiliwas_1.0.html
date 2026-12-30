@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estaciones Meteorológicas y Boletín Agronómico - Vid</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --error-bg: #fee2e2;
+            --error-text: #b91c1c;
+        }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container { max-width: 1080px; width: 100%; }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        h1 { margin: 0; font-size: 1.4rem; }
+        select, input[type="date"] {
+            font-size: 0.92rem;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            color: var(--text-main);
+            background-color: #ffffff;
+            font-family: inherit;
+        }
+        select { font-weight: 700; cursor: pointer; }
+        .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-top: 6px; }
+        button {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover { background-color: var(--accent-hover); }
+        #errorBox {
+            display: none;
+            background-color: var(--error-bg);
+            color: var(--error-text);
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid var(--error-text);
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            background-color: var(--card-bg);
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card-title {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .card-value { font-size: 1.75rem; font-weight: 700; color: var(--text-main); }
+        .card-unit { font-size: 0.95rem; font-weight: 500; color: var(--text-muted); margin-left: 4px; }
+        .charts-section { margin-top: 28px; }
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+        .chart-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .chart-title { font-size: 0.95rem; font-weight: 700; color: var(--text-main); }
+        .chart-range { font-size: 0.8rem; color: var(--text-muted); }
+        .chart-box { width: 100%; height: 180px; position: relative; }
+        .chart-msg { color: var(--text-muted); font-size: 0.85rem; text-align: center; padding-top: 60px; }
+        .chart-tooltip {
+            position: absolute;
+            display: none;
+            background: #1e293b;
+            color: #ffffff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            line-height: 1.3;
+            pointer-events: none;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+            white-space: nowrap;
+            z-index: 10;
+            transform: translate(-50%, -115%);
+        }
+        .agro-section { margin-top: 28px; background-color: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05); }
+        .agro-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px; }
+        .agro-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.88rem; }
+        .agro-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+        .agro-kpi { background: #f8fafc; padding: 12px; border-radius: 10px; border-left: 4px solid var(--accent); }
+        .agro-kpi-title { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+        .agro-kpi-val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; color: var(--text-main); }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+        th { background-color: #f1f5f9; color: var(--text-muted); font-weight: 600; padding: 9px 8px; border-bottom: 2px solid #e2e8f0; }
+        td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; }
+        tr:hover { background-color: #f8fafc; }
+        .badge-frost { background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
+        .badge-heat { background: #fee2e2; color: #b91c1c; padding: 3px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
+        .badge-heat-warn { background: #ffedd5; color: #c2410c; padding: 3px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
+        .badge-ok { color: var(--text-muted); font-size: 0.82rem; }
+        .print-only-banner, .print-only-footer { display: none; }
+        @page {
+            size: letter portrait;
+            margin: 8mm 10mm;
+        }
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            body {
+                background-color: #ffffff;
+                padding: 0;
+                margin: 0;
+                font-size: 8.5pt;
+            }
+            .container { max-width: 100%; width: 100%; }
+            header, .grid, .charts-section, .agro-controls, .agro-screen-title, .irr-bar-screen, #errorBox, .chart-tooltip {
+                display: none !important;
+            }
+            .agro-section {
+                box-shadow: none;
+                padding: 0;
+                margin: 0;
+            }
+            .agro-header {
+                display: block;
+                border: none;
+                padding: 0;
+                margin-bottom: 8px;
+            }
+            .print-only-banner {
+                display: block;
+                border: 1.5px solid #0f172a;
+                border-radius: 6px;
+                overflow: hidden;
+                margin-bottom: 8px;
+            }
+            .bulletin-top {
+                background-color: #0f172a;
+                color: #ffffff;
+                padding: 6px 12px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .bulletin-top h2 {
+                margin: 0;
+                font-size: 11pt;
+                letter-spacing: 0.4px;
+                text-transform: uppercase;
+            }
+            .bulletin-top span {
+                font-size: 8pt;
+                color: #cbd5e1;
+            }
+            .bulletin-meta {
+                background-color: #f8fafc;
+                padding: 5px 12px;
+                font-size: 8pt;
+                color: #1e293b;
+                line-height: 1.35;
+                border-top: 1px solid #cbd5e1;
+            }
+            .agro-summary {
+                grid-template-columns: repeat(8, 1fr) !important;
+                gap: 4px;
+                margin-bottom: 8px;
+            }
+            .agro-kpi {
+                padding: 4px 5px;
+                border-radius: 5px;
+                border: 1px solid #cbd5e1;
+                border-left-width: 3px;
+            }
+            .agro-kpi-title { font-size: 5.5pt; line-height: 1.1; }
+            .agro-kpi-val { font-size: 8pt; margin-top: 2px; }
+            .agro-kpi-val div { font-size: 5.8pt !important; }
+
+            .agro-charts-grid {
+                grid-template-columns: repeat(4, 1fr) !important;
+                gap: 6px !important;
+                margin-bottom: 8px !important;
+            }
+            .agro-charts-grid .chart-card {
+                padding: 6px 8px;
+                border-radius: 5px;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .agro-charts-grid .chart-header { margin-bottom: 3px; }
+            .agro-charts-grid .chart-title { font-size: 7pt; }
+            .agro-charts-grid .chart-range { font-size: 6pt; }
+            .agro-charts-grid .chart-box { height: 82px !important; }
+            .agro-charts-grid svg { height: 66px !important; }
+            .agro-charts-grid .chart-box > div:last-child { font-size: 5.8pt !important; margin-top: 1px !important; }
+
+            table { font-size: 7pt; width: 100%; }
+            th {
+                background-color: #1e293b !important;
+                color: #ffffff !important;
+                padding: 3px 4px;
+                font-size: 6.4pt;
+            }
+            td {
+                padding: 2.5px 4px;
+                border-bottom: 1px solid #cbd5e1;
+            }
+            td br { display: none; }
+            td span { margin-left: 3px; font-size: 6.2pt !important; }
+            tr:nth-child(even) { background-color: #f8fafc; }
+            .badge-frost, .badge-heat, .badge-heat-warn { padding: 1px 4px; font-size: 6pt; }
+
+            .print-only-footer {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 6px;
+                padding-top: 4px;
+                border-top: 1px solid #94a3b8;
+                font-size: 6.3pt;
+                color: #475569;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h1>Estación:</h1>
+                <select id="stationSelect">
+                    <option value="">Cargando estaciones...</option>
+                </select>
+            </div>
+            <div class="subtitle" id="lastUpdate">Esperando datos...</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="btnExport" style="background-color: #16a34a;">Exportar CSV (Excel)</button>
+            <button id="btnRefresh">Actualizar Ahora</button>
+        </div>
+    </header>
+
+    <div id="errorBox"></div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-title">Temperatura</div>
+            <div><span class="card-value" id="temp">--</span><span class="card-unit">°C</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Humedad Relativa</div>
+            <div><span class="card-value" id="hum">--</span><span class="card-unit">%</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Punto de Rocío</div>
+            <div><span class="card-value" id="dewPoint">--</span><span class="card-unit">°C</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Índice de Calor</div>
+            <div><span class="card-value" id="heatIndex">--</span><span class="card-unit">°C</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Sensación Térmica</div>
+            <div><span class="card-value" id="windChill">--</span><span class="card-unit">°C</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Velocidad del Viento</div>
+            <div><span class="card-value" id="windSpeed">--</span><span class="card-unit">km/h</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Dirección del Viento</div>
+            <div><span class="card-value" id="windDir">--</span><span class="card-unit">°</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Presión Barométrica</div>
+            <div><span class="card-value" id="baro">--</span><span class="card-unit">hPa</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Lluvia del Día</div>
+            <div><span class="card-value" id="rain">--</span><span class="card-unit">mm</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Radiación Solar</div>
+            <div><span class="card-value" id="solar">--</span><span class="card-unit">W/m²</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Índice UV</div>
+            <div><span class="card-value" id="uv">--</span><span class="card-unit">UV</span></div>
+        </div>
+    </div>
+    <div class="charts-section">
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <span class="chart-title">Historial 24h: Temperatura (°C)</span>
+                    <span class="chart-range" id="tempRange">--</span>
+                </div>
+                <div class="chart-box" id="tempChart"><div class="chart-msg">Cargando historial desde la nube...</div></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <span class="chart-title">Historial 24h: Humedad (%)</span>
+                    <span class="chart-range" id="humRange">--</span>
+                </div>
+                <div class="chart-box" id="humChart"><div class="chart-msg">Cargando historial desde la nube...</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="agro-section">
+        <div class="agro-header">
+            <div class="agro-screen-title">
+                <h2 style="margin:0; font-size:1.15rem;">Monitoreo Agronómico y Programación de Riego - Vid</h2>
+                <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">Horas Frío (≤7.2°C), VPD (kPa), GDD (Base 10°C / Máx 30°C), ETo FAO-56, Riego, Heladas y Ondas Cálidas (≥35°C)</div>
+            </div>
+
+            <div class="print-only-banner">
+                <div class="bulletin-top">
+                    <h2>Boletín Agrometeorológico y Riego — Vid</h2>
+                    <span>Ensenada, Baja California</span>
+                </div>
+                <div id="printReportMeta" class="bulletin-meta"></div>
+            </div>
+
+            <div class="agro-controls">
+                <label>Desde: <input type="date" id="dateStart"></label>
+                <label>Hasta: <input type="date" id="dateEnd"></label>
+                <label>Etapa Vid (Kc):
+                    <select id="kcStage" style="font-size: 0.88rem; padding: 6px 10px; font-weight: 600;">
+                        <option value="0.20">Reposo invernal (Kc 0.20)</option>
+                        <option value="0.30">Brotación (Kc 0.30)</option>
+                        <option value="0.50">Floración / Cuajado (Kc 0.50)</option>
+                        <option value="0.60" selected>Envero / Desarrollo RDC (Kc 0.60)</option>
+                        <option value="0.45">Maduración / Cosecha (Kc 0.45)</option>
+                        <option value="0.30">Postcosecha (Kc 0.30)</option>
+                        <option value="manual">Kc Manual...</option>
+                    </select>
+                </label>
+                <input type="number" id="kcManual" step="0.05" min="0" max="2" value="0.50" placeholder="Ej. 0.55" style="display: none; width: 78px; font-size: 0.88rem; padding: 6px 8px; border-radius: 8px; border: 1px solid #0284c7; font-weight: 700;">
+                <button id="btnFilterAgro" style="padding: 8px 14px; font-size: 0.88rem;">Calcular</button>
+                <button id="btnExportAgro" style="padding: 8px 14px; font-size: 0.88rem; background-color: #16a34a;">Exportar CSV</button>
+                <button id="btnPrintAgro" style="padding: 8px 14px; font-size: 0.88rem; background-color: #475569;">🖨️ Imprimir Boletín</button>
+            </div>
+        </div>
+        <div class="irr-bar-screen" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 0.84rem;">
+            <strong style="color: var(--text-main);">💧 Sistema de Riego:</strong>
+            <label>Hileras (m): <input type="number" id="irrRowDist" value="2.5" step="0.1" min="0.5" style="width: 62px; padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;"></label>
+            <label>Plantas (m): <input type="number" id="irrPlantDist" value="1.2" step="0.1" min="0.2" style="width: 62px; padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;"></label>
+            <label>Goteros/planta: <input type="number" id="irrEmitters" value="2" step="1" min="1" style="width: 55px; padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;"></label>
+            <label>Caudal gotero (L/h): <input type="number" id="irrFlow" value="2.0" step="0.5" min="0.5" style="width: 65px; padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;"></label>
+            <label>Eficiencia (%): <input type="number" id="irrEff" value="90" step="5" min="50" max="100" style="width: 60px; padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;"></label>
+            <span id="irrPrecipInfo" style="margin-left: auto; color: var(--accent); font-weight: 700;">Precipitación: 1.33 mm/h</span>
+        </div>
+
+        <div class="agro-summary">
+            <div class="agro-kpi" style="border-left-color: #0284c7;">
+                <div class="agro-kpi-title">Promedio / Total Horas Frío</div>
+                <div class="agro-kpi-val" id="kpiAvgHF">-- hrs/día</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #8b5cf6;">
+                <div class="agro-kpi-title">VPD Promedio Periodo</div>
+                <div class="agro-kpi-val" id="kpiAvgVPD">-- kPa</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #16a34a;">
+                <div class="agro-kpi-title">Promedio / Total GDD (Vid)</div>
+                <div class="agro-kpi-val" id="kpiAvgGDD">-- GDD/día</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #d97706;">
+                <div class="agro-kpi-title">Promedio / Total ETo</div>
+                <div class="agro-kpi-val" id="kpiAvgETo">-- mm/día</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #0d9488;">
+                <div class="agro-kpi-title">Lámina Bruta Aplicada</div>
+                <div class="agro-kpi-val" id="kpiAvgLamina">-- mm/día</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #0369a1;">
+                <div class="agro-kpi-title">Tiempo de Riego Requerido</div>
+                <div class="agro-kpi-val" id="kpiAvgTiempo">-- hrs/día</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #2563eb;">
+                <div class="agro-kpi-title">Días con Helada</div>
+                <div class="agro-kpi-val" id="kpiFrostDays">-- días</div>
+            </div>
+            <div class="agro-kpi" style="border-left-color: #dc2626;">
+                <div class="agro-kpi-title">Ondas Cálidas (≥35°C)</div>
+                <div class="agro-kpi-val" id="kpiHeatWaves">-- eventos</div>
+            </div>
+        </div>
+
+        <div class="charts-grid agro-charts-grid" style="margin-bottom: 22px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+            <div class="chart-card" style="background-color: #f8fafc; box-shadow: none; border: 1px solid #e2e8f0;">
+                <div class="chart-header">
+                    <span class="chart-title">Horas Frío Diarias (hrs)</span>
+                    <span class="chart-range" id="agroHfRange">--</span>
+                </div>
+                <div class="chart-box" id="agroHfChart"><div class="chart-msg">Calculando...</div></div>
+            </div>
+            <div class="chart-card" style="background-color: #f8fafc; box-shadow: none; border: 1px solid #e2e8f0;">
+                <div class="chart-header">
+                    <span class="chart-title">GDD Vid Diarios (Base 10°C)</span>
+                    <span class="chart-range" id="agroGddRange">--</span>
+                </div>
+                <div class="chart-box" id="agroGddChart"><div class="chart-msg">Calculando...</div></div>
+            </div>
+            <div class="chart-card" style="background-color: #f8fafc; box-shadow: none; border: 1px solid #e2e8f0;">
+                <div class="chart-header">
+                    <span class="chart-title">VPD Promedio Diario (kPa)</span>
+                    <span class="chart-range" id="agroVpdRange">--</span>
+                </div>
+                <div class="chart-box" id="agroVpdChart"><div class="chart-msg">Calculando...</div></div>
+            </div>
+            <div class="chart-card" style="background-color: #f8fafc; box-shadow: none; border: 1px solid #e2e8f0;">
+                <div class="chart-header">
+                    <span class="chart-title">Lámina Bruta Diaria (mm)</span>
+                    <span class="chart-range" id="agroEtcRange">--</span>
+                </div>
+                <div class="chart-box" id="agroEtcChart"><div class="chart-msg">Calculando...</div></div>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>T. Mín / Máx</th>
+                        <th>Horas Frío</th>
+                        <th>VPD (kPa)</th>
+                        <th>GDD Vid</th>
+                        <th>ETo (mm)</th>
+                        <th>ETc Neta (mm)</th>
+                        <th>Lámina Bruta</th>
+                        <th>Tiempo Riego</th>
+                        <th>Helada</th>
+                        <th>Onda Cálida</th>
+                    </tr>
+                </thead>
+                <tbody id="agroTableBody">
+                    <tr><td colspan="11" style="text-align:center; color:var(--text-muted);">Cargando registros...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="print-only-footer">
+            <span>Metodología: ETo FAO-56 | GDD Winkler (Base 10°C-30°C) | Horas Frío ≤ 7.2°C | Onda Cálida: ≥ 35.0°C (3+ días consec.)</span>
+            <span>Aporte de R@ngel al mundo ... 🌐</span>
+        </div>
+    </div>
+</div>
+<script>
+    const SCRIPT_ID = "AKfycbw102_O10SCWh0Jk95vGzSIzPzsyoHJGwZZbx9AWb96bVbLoUXnUeRLQ7tmI598VWl3";
+    const HOST_GOOGLE = "script." + "google." + "com";
+    const GOOGLE_SHEET_API_URL = `https://${HOST_GOOGLE}/macros/s/${SCRIPT_ID}/exec`;
+    const VENTANA_GRAFICA_24H = 86400;
+
+    let STATION_ID = "";
+    let historialNube = [];
+    let datosAgronomicosFiltrados = [];
+
+    async function fetchWeatherData() {
+        const errorBox = document.getElementById('errorBox');
+        const btnRefresh = document.getElementById('btnRefresh');
+        errorBox.style.display = 'none';
+        btnRefresh.innerText = 'Cargando...';
+
+        try {
+            const urlConsulta = STATION_ID
+                ? `${GOOGLE_SHEET_API_URL}?station=${encodeURIComponent(STATION_ID)}`
+                : GOOGLE_SHEET_API_URL;
+
+            const response = await fetch(urlConsulta);
+            if (!response.ok) {
+                throw new Error(`Error HTTP ${response.status} al consultar Google Sheets`);
+            }
+
+            const data = await response.json();
+
+            if (data.estaciones && data.estaciones.length > 0) {
+                if (!STATION_ID) {
+                    STATION_ID = data.estaciones[0].id;
+                }
+                const select = document.getElementById('stationSelect');
+                select.innerHTML = data.estaciones
+                    .map(st => `<option value="${st.id}" ${st.id === STATION_ID ? 'selected' : ''}>${st.nombre} (${st.id})</option>`)
+                    .join('');
+            }
+
+            if (data.error) {
+                throw new Error(data.error);
+            }
+
+            historialNube = data.historial || [];
+            renderCurrentData(data.actual);
+            renderCloudCharts(historialNube);
+            inicializarYCalcularAgro(historialNube);
+        } catch (err) {
+            errorBox.innerHTML = `<strong>Error:</strong> ${err.message}`;
+            errorBox.style.display = 'block';
+        } finally {
+            btnRefresh.innerText = 'Actualizar Ahora';
+        }
+    }
+
+    function renderCurrentData(actual) {
+        if (!actual) return;
+
+        const fmt = (val, dec = 1) => (val !== null && val !== undefined && val !== '') ? Number(val).toFixed(dec) : '--';
+
+        document.getElementById('temp').innerText = fmt(actual.temp, 1);
+        document.getElementById('hum').innerText = fmt(actual.hum, 0);
+        document.getElementById('dewPoint').innerText = fmt(actual.dewPoint, 1);
+        document.getElementById('heatIndex').innerText = fmt(actual.heatIndex, 1);
+        document.getElementById('windChill').innerText = fmt(actual.windChill, 1);
+        document.getElementById('windSpeed').innerText = fmt(actual.windSpeed, 1);
+        document.getElementById('windDir').innerText = actual.windDir !== null ? actual.windDir : '--';
+        document.getElementById('baro').innerText = fmt(actual.baro, 1);
+        document.getElementById('rain').innerText = fmt(actual.rain, 1);
+        document.getElementById('solar').innerText = actual.solar !== null ? actual.solar : '--';
+        document.getElementById('uv').innerText = fmt(actual.uv, 1);
+
+        if (actual.ts) {
+            const fechaLocal = new Date(actual.ts * 1000).toLocaleString('es-MX', {
+                timeZone: 'America/Tijuana',
+                dateStyle: 'medium',
+                timeStyle: 'medium'
+            });
+            document.getElementById('lastUpdate').innerText = `Última lectura: ${fechaLocal}`;
+        }
+    }
+    function exportHistoryToCSV() {
+        if (!historialNube || historialNube.length === 0) {
+            alert("Aún no hay lecturas en Google Sheets para exportar.");
+            return;
+        }
+
+        const encabezados = [
+            "Fecha y Hora (Ensenada)", "Temperatura (°C)", "Humedad (%)",
+            "Punto de Rocio (°C)", "Indice de Calor (°C)", "Sensacion Termica (°C)",
+            "Velocidad Viento (km/h)", "Direccion Viento (°)", "Presion Barometrica (hPa)",
+            "Lluvia del Dia (mm)", "Radiacion Solar (W/m2)", "Indice UV"
+        ];
+
+        const filas = historialNube.map(item => {
+            const fechaEnsenada = new Date(item.ts * 1000).toLocaleString('es-MX', {
+                timeZone: 'America/Tijuana',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            }).replace(',', '');
+
+            return [
+                `"${fechaEnsenada}"`, item.temp ?? '', item.hum ?? '',
+                item.dewPoint ?? '', item.heatIndex ?? '', item.windChill ?? '',
+                item.windSpeed ?? '', item.windDir ?? '', item.baro ?? '',
+                item.rain ?? '', item.solar ?? '', item.uv ?? ''
+            ].join(',');
+        });
+
+        const contenidoCSV = "\uFEFF" + [encabezados.join(','), ...filas].join('\n');
+        const blob = new Blob([contenidoCSV], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `historial_estacion_${STATION_ID || 'red'}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+    }
+
+    function renderCloudCharts(historialCompleto) {
+        const btnExport = document.getElementById('btnExport');
+        if (btnExport) {
+            btnExport.innerText = `Exportar CSV (${historialCompleto.length} reg.)`;
+        }
+
+        const limite24h = Math.floor(Date.now() / 1000) - VENTANA_GRAFICA_24H;
+        const datos24h = historialCompleto.filter(item => item.ts >= limite24h);
+
+        if (datos24h.length < 2) {
+            const msg = `<div class="chart-msg">Acumulando lecturas en Google Sheets (${datos24h.length}/2 mínimas para graficar)...<br><small>El servidor guarda lecturas automáticamente en la nube.</small></div>`;
+            document.getElementById('tempChart').innerHTML = msg;
+            document.getElementById('humChart').innerHTML = msg;
+            return;
+        }
+
+        const serieTemp = datos24h.filter(p => p.temp !== null).map(p => ({ ts: p.ts, val: p.temp }));
+        if (serieTemp.length >= 2) {
+            drawSvgLine('tempChart', 'tempRange', serieTemp, '#ef4444', '°C', historialCompleto.length);
+        }
+
+        const serieHum = datos24h.filter(p => p.hum !== null).map(p => ({ ts: p.ts, val: p.hum }));
+        if (serieHum.length >= 2) {
+            drawSvgLine('humChart', 'humRange', serieHum, '#0284c7', '%', historialCompleto.length);
+        }
+    }
+
+    function drawSvgLine(containerId, rangeId, series, color, unit, totalNube) {
+        const container = document.getElementById(containerId);
+        const vals = series.map(s => s.val);
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const span = (max - min) || 1;
+
+        document.getElementById(rangeId).innerText = `Mín: ${min.toFixed(1)}${unit} | Máx: ${max.toFixed(1)}${unit}`;
+
+        const w = 400, h = 150, pad = 12;
+        const points = series.map((pt, i) => {
+            const x = pad + (i / (series.length - 1)) * (w - pad * 2);
+            const y = h - pad - ((pt.val - min) / span) * (h - pad * 2);
+            const fechaHora = new Date(pt.ts * 1000).toLocaleString('es-MX', {
+                timeZone: 'America/Tijuana',
+                month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+            return { x, y, val: pt.val, fechaHora };
+        });
+
+        const polyCoords = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const horaInicio = new Date(series[0].ts * 1000).toLocaleTimeString('es-MX', { timeZone: 'America/Tijuana', hour: '2-digit', minute: '2-digit' });
+        const horaFin = new Date(series[series.length - 1].ts * 1000).toLocaleTimeString('es-MX', { timeZone: 'America/Tijuana', hour: '2-digit', minute: '2-digit' });
+
+        container.innerHTML = `
+            <div class="chart-tooltip" id="${containerId}_tip"></div>
+            <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:150px; overflow:visible; cursor:crosshair;">
+                <line x1="${pad}" y1="${pad}" x2="${w-pad}" y2="${pad}" stroke="#e2e8f0" stroke-dasharray="3"/>
+                <line x1="${pad}" y1="${h/2}" x2="${w-pad}" y2="${h/2}" stroke="#e2e8f0" stroke-dasharray="3"/>
+                <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e2e8f0"/>
+                <polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polyCoords}" />
+                <line id="${containerId}_guide" x1="0" y1="${pad}" x2="0" y2="${h-pad}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3" style="display:none;" />
+                <circle id="${containerId}_dot" cx="0" cy="0" r="4.5" fill="${color}" stroke="#ffffff" stroke-width="2" style="display:none;" />
+            </svg>
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#64748b; margin-top:4px;">
+                <span>${horaInicio}</span>
+                <span>${series.length} pts (24h) | ${totalNube} en nube</span>
+                <span>${horaFin}</span>
+            </div>
+        `;
+
+        const svg = container.querySelector('svg');
+        const tip = document.getElementById(`${containerId}_tip`);
+        const guide = document.getElementById(`${containerId}_guide`);
+        const dot = document.getElementById(`${containerId}_dot`);
+
+        const actualizarTooltip = (clientX) => {
+            const rect = svg.getBoundingClientRect();
+            const relX = ((clientX - rect.left) / rect.width) * w;
+
+            let cercano = points[0];
+            let minDist = Math.abs(relX - cercano.x);
+            for (let i = 1; i < points.length; i++) {
+                const dist = Math.abs(relX - points[i].x);
+                if (dist < minDist) {
+                    minDist = dist;
+                    cercano = points[i];
+                }
+            }
+
+            guide.setAttribute('x1', cercano.x);
+            guide.setAttribute('x2', cercano.x);
+            guide.style.display = 'block';
+
+            dot.setAttribute('cx', cercano.x);
+            dot.setAttribute('cy', cercano.y);
+            dot.style.display = 'block';
+
+            tip.innerHTML = `<strong>${cercano.val.toFixed(1)}${unit}</strong><br><span style="color:#cbd5e1;">${cercano.fechaHora}</span>`;
+            tip.style.left = `${(cercano.x / w) * 100}%`;
+            tip.style.top = `${(cercano.y / h) * 150}px`;
+            tip.style.display = 'block';
+        };
+
+        svg.addEventListener('mousemove', (e) => actualizarTooltip(e.clientX));
+        svg.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) actualizarTooltip(e.touches[0].clientX);
+        }, { passive: true });
+
+        svg.addEventListener('mouseleave', () => {
+            guide.style.display = 'none';
+            dot.style.display = 'none';
+            tip.style.display = 'none';
+        });
+    }
+    function calcularVPD(tempC, hum) {
+        if (tempC === null || hum === null || tempC === undefined || hum === undefined) return null;
+        const svp = 0.61078 * Math.exp((17.27 * tempC) / (tempC + 237.3));
+        return svp * (1 - (hum / 100));
+    }
+
+    function calcularEToDiaria(d) {
+        const tMean = (d.tMin + d.tMax) / 2;
+        const fechaObj = new Date(d.fecha + "T12:00:00Z");
+        const inicioAnio = new Date(Date.UTC(fechaObj.getUTCFullYear(), 0, 0));
+        const J = Math.floor((fechaObj - inicioAnio) / 86400000);
+
+        // Latitud de Ensenada, B.C. (31.86° N en radianes)
+        const phi = 31.86 * (Math.PI / 180);
+        const dr = 1 + 0.033 * Math.cos((2 * Math.PI / 365) * J);
+        const delta = 0.409 * Math.sin(((2 * Math.PI / 365) * J) - 1.39);
+        const ws = Math.acos(-Math.tan(phi) * Math.tan(delta));
+        const Ra = (24 * 60 / Math.PI) * 0.0820 * dr * (
+            ws * Math.sin(phi) * Math.sin(delta) + Math.cos(phi) * Math.cos(delta) * Math.sin(ws)
+        );
+
+        // FAO-56 Penman-Monteith si hay datos de radiación solar y humedad
+        if (d.solarCount > 0 && d.humCount > 0) {
+            const Rs = (d.solarSuma / d.solarCount) * 0.0864;
+            const Rns = (1 - 0.23) * Rs;
+            const Rso = (0.75 + 2e-5 * 20) * Ra;
+            const ratioRs = Math.min(Rs / Math.max(Rso, 0.1), 1.0);
+
+            const esTmax = 0.6108 * Math.exp((17.27 * d.tMax) / (d.tMax + 237.3));
+            const esTmin = 0.6108 * Math.exp((17.27 * d.tMin) / (d.tMin + 237.3));
+            const es = (esTmax + esTmin) / 2;
+            const ea = ((esTmin * (d.humMax / 100)) + (esTmax * (d.humMin / 100))) / 2;
+
+            const sigma = 4.903e-9;
+            const Rnl = sigma * (((Math.pow(d.tMax + 273.16, 4) + Math.pow(d.tMin + 273.16, 4)) / 2))
+                        * (0.34 - 0.14 * Math.sqrt(Math.max(ea, 0))) * (1.35 * ratioRs - 0.35);
+            const Rn = Math.max(0, Rns - Rnl);
+
+            const slopeDelta = (4098 * (0.6108 * Math.exp((17.27 * tMean) / (tMean + 237.3)))) / Math.pow(tMean + 237.3, 2);
+            const P_kPa = d.baroCount > 0 ? (d.baroSuma / d.baroCount) * 0.1 : 101.1;
+            const gamma = 0.000665 * P_kPa;
+            const u2 = d.windCount > 0 ? ((d.windSuma / d.windCount) / 3.6) * 0.748 : 2.0;
+
+            const num = 0.408 * slopeDelta * Rn + gamma * (900 / (tMean + 273)) * u2 * Math.max(0, es - ea);
+            const den = slopeDelta + gamma * (1 + 0.34 * u2);
+            return Math.max(0, num / den);
+        }
+
+        // Respaldo Hargreaves-Samani si faltan sensores de radiación o humedad
+        const td = Math.max(0, d.tMax - d.tMin);
+        return Math.max(0, 0.0023 * (tMean + 17.8) * Math.sqrt(td) * (0.408 * Ra));
+    }
+
+    function obtenerFechaISOEnsenada(ts) {
+        const partes = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Tijuana',
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date(ts * 1000));
+        const y = partes.find(p => p.type === 'year').value;
+        const m = partes.find(p => p.type === 'month').value;
+        const d = partes.find(p => p.type === 'day').value;
+        return `${y}-${m}-${d}`;
+    }
+
+    function inicializarYCalcularAgro(historial) {
+        if (!historial || historial.length === 0) return;
+        const inputStart = document.getElementById('dateStart');
+        const inputEnd = document.getElementById('dateEnd');
+
+        const fechaMin = obtenerFechaISOEnsenada(historial[0].ts);
+        const fechaMax = obtenerFechaISOEnsenada(historial[historial.length - 1].ts);
+
+        inputStart.value = fechaMin;
+        inputEnd.value = fechaMax;
+
+        calcularResumenAgronomico();
+    }
+    function obtenerKcActivo() {
+        const select = document.getElementById('kcStage');
+        if (select.value === 'manual') {
+            const valManual = parseFloat(document.getElementById('kcManual').value);
+            return (!isNaN(valManual) && valManual >= 0) ? valManual : 0;
+        }
+        return parseFloat(select.value) || 0.60;
+    }
+
+    function obtenerParametrosRiego() {
+        const rowDist = Math.max(0.1, parseFloat(document.getElementById('irrRowDist').value) || 2.5);
+        const plantDist = Math.max(0.1, parseFloat(document.getElementById('irrPlantDist').value) || 1.2);
+        const emitters = Math.max(1, parseFloat(document.getElementById('irrEmitters').value) || 2);
+        const flow = Math.max(0.1, parseFloat(document.getElementById('irrFlow').value) || 2.0);
+        const effPct = Math.min(100, Math.max(10, parseFloat(document.getElementById('irrEff').value) || 90));
+
+        const areaPlantaM2 = rowDist * plantDist;
+        const caudalPlantaLh = emitters * flow;
+        const precipitacionMmh = caudalPlantaLh / areaPlantaM2;
+        const eficiencia = effPct / 100;
+
+        document.getElementById('irrPrecipInfo').innerText =
+            `Precipitación: ${precipitacionMmh.toFixed(2)} mm/h (${caudalPlantaLh.toFixed(1)} L/h/planta)`;
+
+        return { areaPlantaM2, caudalPlantaLh, precipitacionMmh, eficiencia, effPct };
+    }
+
+    function formatearHorasMinutos(horasDecimales) {
+        if (horasDecimales <= 0) return "0 min";
+        const totalMin = Math.round(horasDecimales * 60);
+        const h = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        if (h === 0) return `${m} min`;
+        return `${h}h ${m.toString().padStart(2, '0')}m`;
+    }
+
+    function calcularResumenAgronomico() {
+        const tbody = document.getElementById('agroTableBody');
+        const riego = obtenerParametrosRiego();
+
+        if (!historialNube || historialNube.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">Sin datos disponibles.</td></tr>';
+            return;
+        }
+
+        const startStr = document.getElementById('dateStart').value;
+        const endStr = document.getElementById('dateEnd').value;
+        const kcVal = obtenerKcActivo();
+
+        const ordenado = [...historialNube].sort((a, b) => a.ts - b.ts);
+        const diasMap = {};
+
+        for (let i = 0; i < ordenado.length; i++) {
+            const pt = ordenado[i];
+            if (pt.temp === null) continue;
+
+            const dia = obtenerFechaISOEnsenada(pt.ts);
+            if ((startStr && dia < startStr) || (endStr && dia > endStr)) continue;
+
+            if (!diasMap[dia]) {
+                diasMap[dia] = {
+                    fecha: dia,
+                    tMin: pt.temp, tMax: pt.temp,
+                    humMin: pt.hum !== null ? pt.hum : 100,
+                    humMax: pt.hum !== null ? pt.hum : 0,
+                    humCount: 0,
+                    horasFrio: 0, horasHelada: 0, horasCalor35: 0,
+                    vpdSuma: 0, vpdCount: 0,
+                    solarSuma: 0, solarCount: 0,
+                    windSuma: 0, windCount: 0,
+                    baroSuma: 0, baroCount: 0
+                };
+            }
+
+            const d = diasMap[dia];
+            if (pt.temp < d.tMin) d.tMin = pt.temp;
+            if (pt.temp > d.tMax) d.tMax = pt.temp;
+
+            if (pt.hum !== null && pt.hum !== undefined) {
+                if (pt.hum < d.humMin) d.humMin = pt.hum;
+                if (pt.hum > d.humMax) d.humMax = pt.hum;
+                d.humCount++;
+            }
+            if (pt.solar !== null && pt.solar !== undefined) { d.solarSuma += pt.solar; d.solarCount++; }
+            if (pt.windSpeed !== null && pt.windSpeed !== undefined) { d.windSuma += pt.windSpeed; d.windCount++; }
+            if (pt.baro !== null && pt.baro !== undefined) { d.baroSuma += pt.baro; d.baroCount++; }
+
+            let dtHoras = 5 / 60;
+            if (i > 0) {
+                const diffHrs = (pt.ts - ordenado[i - 1].ts) / 3600;
+                if (diffHrs > 0 && diffHrs <= 1) dtHoras = diffHrs;
+            }
+
+            if (pt.temp <= 7.2) d.horasFrio += dtHoras;
+            if (pt.temp <= 0) d.horasHelada += dtHoras;
+            if (pt.temp >= 35.0) d.horasCalor35 += dtHoras;
+
+            const vpd = calcularVPD(pt.temp, pt.hum);
+            if (vpd !== null) {
+                d.vpdSuma += vpd;
+                d.vpdCount += 1;
+            }
+        }
+        // Orden cronológico ascendente para detectar rachas consecutivas de ondas cálidas
+        const listaDiasAsc = Object.values(diasMap).sort((a, b) => a.fecha.localeCompare(b.fecha));
+        if (listaDiasAsc.length === 0) {
+            datosAgronomicosFiltrados = [];
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">No hay lecturas en el rango de fechas seleccionado.</td></tr>';
+            ['agroHfChart', 'agroGddChart', 'agroVpdChart', 'agroEtcChart'].forEach(id => {
+                document.getElementById(id).innerHTML = '<div class="chart-msg">Sin datos en el rango.</div>';
+            });
+            return;
+        }
+
+        // Detección de Ondas Cálidas: >= 3 días consecutivos con Tmax >= 35.0 °C
+        let rachaActual = [];
+        let eventosOndaCalida = 0;
+        const diasEnOndaCalida = new Set();
+
+        for (let i = 0; i < listaDiasAsc.length; i++) {
+            const d = listaDiasAsc[i];
+            const esDiaCalido = d.tMax >= 35.0;
+
+            let esConsecutivo = false;
+            if (rachaActual.length > 0) {
+                const prevFecha = new Date(rachaActual[rachaActual.length - 1].fecha + "T12:00:00Z");
+                const currFecha = new Date(d.fecha + "T12:00:00Z");
+                const diffDias = Math.round((currFecha - prevFecha) / 86400000);
+                esConsecutivo = (diffDias === 1);
+            }
+
+            if (esDiaCalido && (rachaActual.length === 0 || esConsecutivo)) {
+                rachaActual.push(d);
+            } else {
+                if (rachaActual.length >= 3) {
+                    eventosOndaCalida++;
+                    rachaActual.forEach(item => diasEnOndaCalida.add(item.fecha));
+                }
+                rachaActual = esDiaCalido ? [d] : [];
+            }
+        }
+        if (rachaActual.length >= 3) {
+            eventosOndaCalida++;
+            rachaActual.forEach(item => diasEnOndaCalida.add(item.fecha));
+        }
+
+        const listaDiasDesc = [...listaDiasAsc].reverse();
+
+        let sumaHF = 0, sumaVPD = 0, diasConVPD = 0, sumaGDD = 0, sumaETo = 0, sumaETc = 0, sumaLamina = 0, sumaTiempoHrs = 0, diasHelada = 0, diasCalorExtremo = 0;
+        datosAgronomicosFiltrados = [];
+        const filasHTML = listaDiasDesc.map(d => {
+            const tMaxAcotada = Math.min(d.tMax, 30);
+            const tMinAcotada = Math.max(d.tMin, 10);
+            const gddVid = Math.max(0, ((tMaxAcotada + tMinAcotada) / 2) - 10);
+
+            const vpdProm = d.vpdCount > 0 ? (d.vpdSuma / d.vpdCount) : null;
+            const eto = calcularEToDiaria(d);
+            const etc = eto * kcVal;
+            const laminaBruta = etc / riego.eficiencia;
+            const litrosPlanta = laminaBruta * riego.areaPlantaM2;
+            const tiempoRiegoHrs = laminaBruta / riego.precipitacionMmh;
+            const huboHelada = d.tMin <= 0;
+            const enOndaCalida = diasEnOndaCalida.has(d.fecha);
+            const calorAislado = d.tMax >= 35.0 && !enOndaCalida;
+
+            sumaHF += d.horasFrio;
+            sumaGDD += gddVid;
+            sumaETo += eto;
+            sumaETc += etc;
+            sumaLamina += laminaBruta;
+            sumaTiempoHrs += tiempoRiegoHrs;
+            if (vpdProm !== null) { sumaVPD += vpdProm; diasConVPD++; }
+            if (huboHelada) diasHelada++;
+            if (d.tMax >= 35.0) diasCalorExtremo++;
+
+            datosAgronomicosFiltrados.push({
+                fecha: d.fecha,
+                tMin: d.tMin,
+                tMax: d.tMax,
+                horasFrio: d.horasFrio,
+                vpdProm: vpdProm,
+                gddVid: gddVid,
+                eto: eto,
+                kc: kcVal,
+                etc: etc,
+                laminaBruta: laminaBruta,
+                litrosPlanta: litrosPlanta,
+                tiempoRiegoHrs: tiempoRiegoHrs,
+                huboHelada: huboHelada,
+                horasHelada: d.horasHelada,
+                enOndaCalida: enOndaCalida,
+                calorAislado: calorAislado,
+                horasCalor35: d.horasCalor35
+            });
+
+            const badgeHelada = huboHelada
+                ? `<span class="badge-frost">Sí (${d.tMin.toFixed(1)}°C)</span>`
+                : `<span class="badge-ok">No</span>`;
+
+            let badgeCalor = `<span class="badge-ok">No</span>`;
+            if (enOndaCalida) {
+                badgeCalor = `<span class="badge-heat">🔥 Onda (${d.tMax.toFixed(1)}°C / ${d.horasCalor35.toFixed(1)}h)</span>`;
+            } else if (calorAislado) {
+                badgeCalor = `<span class="badge-heat-warn">Pico ≥35° (${d.horasCalor35.toFixed(1)}h)</span>`;
+            }
+
+            return `
+                <tr>
+                    <td><strong>${d.fecha}</strong></td>
+                    <td>${d.tMin.toFixed(1)}° / ${d.tMax.toFixed(1)}°C</td>
+                    <td>${d.horasFrio.toFixed(2)} h</td>
+                    <td>${vpdProm !== null ? vpdProm.toFixed(2) : '--'}</td>
+                    <td>${gddVid.toFixed(1)}</td>
+                    <td>${eto.toFixed(2)}</td>
+                    <td>${etc.toFixed(2)}</td>
+                    <td><strong>${laminaBruta.toFixed(2)} mm</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">${litrosPlanta.toFixed(1)} L/planta</span></td>
+                    <td><strong style="color:#0369a1;">${formatearHorasMinutos(tiempoRiegoHrs)}</strong><br><span style="font-size:0.75rem; color:var(--text-muted);">(${tiempoRiegoHrs.toFixed(2)} hrs)</span></td>
+                    <td>${badgeHelada}</td>
+                    <td>${badgeCalor}</td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.innerHTML = filasHTML;
+
+        const nDias = listaDiasDesc.length;
+        document.getElementById('kpiAvgHF').innerHTML = `${(sumaHF / nDias).toFixed(2)} hrs/día <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">Acumulado: ${sumaHF.toFixed(1)} hrs</div>`;
+        document.getElementById('kpiAvgVPD').innerText = diasConVPD > 0 ? `${(sumaVPD / diasConVPD).toFixed(2)} kPa` : '--';
+        document.getElementById('kpiAvgGDD').innerHTML = `${(sumaGDD / nDias).toFixed(1)} GDD/día <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">Acumulado: ${sumaGDD.toFixed(1)} GDD</div>`;
+        document.getElementById('kpiAvgETo').innerHTML = `${(sumaETo / nDias).toFixed(2)} mm/día <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">ETc Neta: ${(sumaETc / nDias).toFixed(2)} mm/d</div>`;
+        document.getElementById('kpiAvgLamina').innerHTML = `${(sumaLamina / nDias).toFixed(2)} mm/día <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">Total: ${sumaLamina.toFixed(1)} mm (Ef. ${riego.effPct}%)</div>`;
+        document.getElementById('kpiAvgTiempo').innerHTML = `${formatearHorasMinutos(sumaTiempoHrs / nDias)}/día <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">Total periodo: ${formatearHorasMinutos(sumaTiempoHrs)}</div>`;
+        document.getElementById('kpiFrostDays').innerText = `${diasHelada} de ${nDias} días`;
+        document.getElementById('kpiHeatWaves').innerHTML = `${eventosOndaCalida} evento(s) <div style="font-size:0.76rem; color:var(--text-muted); font-weight:500;">${diasCalorExtremo} día(s) ≥35°C</div>`;
+
+        const cronologico = [...datosAgronomicosFiltrados].reverse();
+        drawAgroChart('agroHfChart', 'agroHfRange', cronologico.map(x => ({ label: x.fecha, val: x.horasFrio })), '#0284c7', ' hrs');
+        drawAgroChart('agroGddChart', 'agroGddRange', cronologico.map(x => ({ label: x.fecha, val: x.gddVid })), '#16a34a', ' GDD');
+        drawAgroChart('agroVpdChart', 'agroVpdRange', cronologico.filter(x => x.vpdProm !== null).map(x => ({ label: x.fecha, val: x.vpdProm })), '#8b5cf6', ' kPa');
+        drawAgroChart('agroEtcChart', 'agroEtcRange', cronologico.map(x => ({ label: x.fecha, val: x.laminaBruta })), '#0d9488', ' mm');
+    }
+    function drawAgroChart(containerId, rangeId, series, color, unit) {
+        const container = document.getElementById(containerId);
+        if (!series || series.length === 0) {
+            container.innerHTML = '<div class="chart-msg">Sin datos suficientes.</div>';
+            return;
+        }
+
+        const vals = series.map(s => s.val);
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const span = (max - min) || 1;
+
+        document.getElementById(rangeId).innerText = `Mín: ${min.toFixed(1)} | Máx: ${max.toFixed(1)}`;
+
+        const w = 320, h = 140, pad = 16;
+        const points = series.map((pt, i) => {
+            const x = series.length === 1 ? w / 2 : pad + (i / (series.length - 1)) * (w - pad * 2);
+            const y = h - pad - ((pt.val - min) / span) * (h - pad * 2);
+            return { x, y, val: pt.val, label: pt.label };
+        });
+
+        const polyCoords = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const dotsHTML = points.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" />`).join('');
+
+        container.innerHTML = `
+            <div class="chart-tooltip" id="${containerId}_tip"></div>
+            <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:140px; overflow:visible; cursor:crosshair;">
+                <line x1="${pad}" y1="${pad}" x2="${w-pad}" y2="${pad}" stroke="#e2e8f0" stroke-dasharray="3"/>
+                <line x1="${pad}" y1="${h/2}" x2="${w-pad}" y2="${h/2}" stroke="#e2e8f0" stroke-dasharray="3"/>
+                <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e2e8f0"/>
+                ${series.length > 1 ? `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polyCoords}" />` : ''}
+                ${dotsHTML}
+                <line id="${containerId}_guide" x1="0" y1="${pad}" x2="0" y2="${h-pad}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3" style="display:none;" />
+                <circle id="${containerId}_dot" cx="0" cy="0" r="5" fill="${color}" stroke="#ffffff" stroke-width="2" style="display:none;" />
+            </svg>
+            <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#64748b; margin-top:4px;">
+                <span>${series[0].label}</span>
+                <span>${series.length} día(s)</span>
+                <span>${series[series.length - 1].label}</span>
+            </div>
+        `;
+
+        const svg = container.querySelector('svg');
+        const tip = document.getElementById(`${containerId}_tip`);
+        const guide = document.getElementById(`${containerId}_guide`);
+        const dot = document.getElementById(`${containerId}_dot`);
+
+        const actualizarTooltip = (clientX) => {
+            const rect = svg.getBoundingClientRect();
+            const relX = ((clientX - rect.left) / rect.width) * w;
+
+            let cercano = points[0];
+            let minDist = Math.abs(relX - cercano.x);
+            for (let i = 1; i < points.length; i++) {
+                const dist = Math.abs(relX - points[i].x);
+                if (dist < minDist) {
+                    minDist = dist;
+                    cercano = points[i];
+                }
+            }
+
+            guide.setAttribute('x1', cercano.x);
+            guide.setAttribute('x2', cercano.x);
+            guide.style.display = 'block';
+
+            dot.setAttribute('cx', cercano.x);
+            dot.setAttribute('cy', cercano.y);
+            dot.style.display = 'block';
+
+            tip.innerHTML = `<strong>${cercano.val.toFixed(2)}${unit}</strong><br><span style="color:#cbd5e1;">${cercano.label}</span>`;
+            tip.style.left = `${(cercano.x / w) * 100}%`;
+            tip.style.top = `${(cercano.y / h) * 140}px`;
+            tip.style.display = 'block';
+        };
+
+        svg.addEventListener('mousemove', (e) => actualizarTooltip(e.clientX));
+        svg.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) actualizarTooltip(e.touches[0].clientX);
+        }, { passive: true });
+
+        svg.addEventListener('mouseleave', () => {
+            guide.style.display = 'none';
+            dot.style.display = 'none';
+            tip.style.display = 'none';
+        });
+    }
+    function exportAgroToCSV() {
+        if (!datosAgronomicosFiltrados || datosAgronomicosFiltrados.length === 0) {
+            alert("No hay datos agronómicos calculados en el rango de fechas seleccionado para exportar.");
+            return;
+        }
+
+        const select = document.getElementById('stationSelect');
+        const nombreEstacion = (select && select.selectedOptions.length > 0) ? select.selectedOptions[0].text : STATION_ID;
+        const kcSelect = document.getElementById('kcStage');
+        const kcActual = obtenerKcActivo();
+        const etapaTexto = kcSelect.value === 'manual'
+            ? `Manual (Kc ${kcActual.toFixed(2)})`
+            : (kcSelect.selectedOptions.length > 0 ? kcSelect.selectedOptions[0].text : '');
+        const startStr = document.getElementById('dateStart').value || 'inicio';
+        const endStr = document.getElementById('dateEnd').value || 'fin';
+
+        const encabezados = [
+            "Estacion",
+            "Fecha",
+            "Etapa Vid",
+            "Kc Aplicado",
+            "Temp Minima (°C)",
+            "Temp Maxima (°C)",
+            "Horas Frio <=7.2°C (hrs)",
+            "VPD Promedio (kPa)",
+            "GDD Vid Base 10°C-30°C",
+            "ETo FAO-56 (mm)",
+            "ETc Neta (mm)",
+            "Lamina Bruta Aplicacion (mm)",
+            "Volumen por Planta (L/planta)",
+            "Tiempo Riego (hrs)",
+            "Tiempo Riego (Formato)",
+            "Helada <=0°C",
+            "Onda Calida (>=35°C)",
+            "Horas >=35°C"
+        ];
+
+        const cronologico = [...datosAgronomicosFiltrados].reverse();
+        let sumHF = 0, sumGDD = 0, sumVPD = 0, countVPD = 0, sumETo = 0, sumETc = 0, sumLamina = 0, sumLitros = 0, sumTiempo = 0, countHeladas = 0, sumHorasCalor = 0;
+
+        const filas = cronologico.map(d => {
+            sumHF += d.horasFrio;
+            sumGDD += d.gddVid;
+            sumETo += d.eto;
+            sumETc += d.etc;
+            sumLamina += d.laminaBruta;
+            sumLitros += d.litrosPlanta;
+            sumTiempo += d.tiempoRiegoHrs;
+            sumHorasCalor += d.horasCalor35;
+            if (d.vpdProm !== null) { sumVPD += d.vpdProm; countVPD++; }
+            if (d.huboHelada) countHeladas++;
+
+            const estadoCalor = d.enOndaCalida ? 'ONDA CALIDA' : (d.calorAislado ? 'PICO >=35°C' : 'NO');
+
+            return [
+                `"${nombreEstacion}"`,
+                d.fecha,
+                `"${etapaTexto}"`,
+                d.kc.toFixed(2),
+                d.tMin.toFixed(1),
+                d.tMax.toFixed(1),
+                d.horasFrio.toFixed(2),
+                d.vpdProm !== null ? d.vpdProm.toFixed(2) : '',
+                d.gddVid.toFixed(1),
+                d.eto.toFixed(2),
+                d.etc.toFixed(2),
+                d.laminaBruta.toFixed(2),
+                d.litrosPlanta.toFixed(1),
+                d.tiempoRiegoHrs.toFixed(2),
+                `"${formatearHorasMinutos(d.tiempoRiegoHrs)}"`,
+                d.huboHelada ? 'SI' : 'NO',
+                estadoCalor,
+                d.horasCalor35.toFixed(2)
+            ].join(',');
+        });
+
+        const n = cronologico.length;
+        const filaResumen = [
+            `"RESUMEN PERIODO (${n} dias)"`,
+            `${startStr} a ${endStr}`,
+            `"${etapaTexto}"`,
+            '', '', '',
+            `Total: ${sumHF.toFixed(2)}`,
+            countVPD > 0 ? `Prom: ${(sumVPD/countVPD).toFixed(2)}` : '',
+            `Total: ${sumGDD.toFixed(1)}`,
+            `Total: ${sumETo.toFixed(1)}`,
+            `Total: ${sumETc.toFixed(1)}`,
+            `Total: ${sumLamina.toFixed(1)}`,
+            `Total: ${sumLitros.toFixed(1)} L`,
+            `Total: ${sumTiempo.toFixed(2)} hrs`,
+            `"${formatearHorasMinutos(sumTiempo)}"`,
+            `${countHeladas} dias`,
+            '',
+            `Total: ${sumHorasCalor.toFixed(2)} hrs`
+        ].join(',');
+
+        const contenidoCSV = "\uFEFF" + [encabezados.join(','), ...filas, filaResumen].join('\n');
+        const blob = new Blob([contenidoCSV], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `boletin_vid_${STATION_ID}_${startStr}_a_${endStr}.csv`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+    }
+    function imprimirReporteAgronomico() {
+        if (!datosAgronomicosFiltrados || datosAgronomicosFiltrados.length === 0) {
+            alert("No hay datos calculados en el rango de fechas seleccionado para imprimir.");
+            return;
+        }
+
+        const select = document.getElementById('stationSelect');
+        const nombreEstacion = (select && select.selectedOptions.length > 0) ? select.selectedOptions[0].text : STATION_ID;
+        const startStr = document.getElementById('dateStart').value || 'inicio';
+        const endStr = document.getElementById('dateEnd').value || 'fin';
+        const kcSelect = document.getElementById('kcStage');
+        const kcActual = obtenerKcActivo();
+        const etapaTexto = kcSelect.value === 'manual'
+            ? `Manual (Kc ${kcActual.toFixed(2)})`
+            : (kcSelect.selectedOptions.length > 0 ? kcSelect.selectedOptions[0].text : '');
+        const precipInfo = document.getElementById('irrPrecipInfo').innerText;
+        const fechaImpresion = new Date().toLocaleString('es-MX', { timeZone: 'America/Tijuana', dateStyle: 'medium', timeStyle: 'short' });
+
+        document.getElementById('printReportMeta').innerHTML = `
+            <strong>Estación:</strong> ${nombreEstacion} &nbsp;|&nbsp;
+            <strong>Periodo analizado:</strong> ${startStr} al ${endStr} (${datosAgronomicosFiltrados.length} días)<br>
+            <strong>Manejo Vid:</strong> ${etapaTexto} &nbsp;|&nbsp;
+            <strong>Hidráulica:</strong> ${precipInfo} &nbsp;|&nbsp;
+            <strong>Generado:</strong> ${fechaImpresion}
+        `;
+
+        window.print();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('stationSelect').addEventListener('change', (e) => {
+            STATION_ID = e.target.value;
+            fetchWeatherData();
+        });
+        document.getElementById('btnRefresh').addEventListener('click', fetchWeatherData);
+        document.getElementById('btnExport').addEventListener('click', exportHistoryToCSV);
+        document.getElementById('btnFilterAgro').addEventListener('click', calcularResumenAgronomico);
+        document.getElementById('btnExportAgro').addEventListener('click', exportAgroToCSV);
+        document.getElementById('btnPrintAgro').addEventListener('click', imprimirReporteAgronomico);
+        document.getElementById('dateStart').addEventListener('change', calcularResumenAgronomico);
+        document.getElementById('dateEnd').addEventListener('change', calcularResumenAgronomico);
+
+        const kcStage = document.getElementById('kcStage');
+        const kcManual = document.getElementById('kcManual');
+        kcStage.addEventListener('change', () => {
+            kcManual.style.display = kcStage.value === 'manual' ? 'inline-block' : 'none';
+            if (kcStage.value === 'manual') kcManual.focus();
+            calcularResumenAgronomico();
+        });
+        kcManual.addEventListener('input', calcularResumenAgronomico);
+
+        ['irrRowDist', 'irrPlantDist', 'irrEmitters', 'irrFlow', 'irrEff'].forEach(id => {
+            document.getElementById(id).addEventListener('input', calcularResumenAgronomico);
+        });
+
+        fetchWeatherData();
+    });
+
+    // Actualización automática cada 5 minutos
+    setInterval(fetchWeatherData, 300000);
+</script>
+</body>
+</html>
